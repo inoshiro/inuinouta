@@ -3,13 +3,13 @@ backcall==0.1.0
 beautifulsoup4==4.9.3
 boto3==1.42.91
 botocore==1.42.91
-certifi==2024.7.4
+certifi==2026.11.20
 chardet==3.0.4
 charset-normalizer==2.0.9
 dataclasses-json==0.4.2
 decorator==4.4.2
 dj-database-url==0.5.0
-Django==5.2.13
+Django==5.2.19
 django-cors-headers==4.9.0
 djangorestframework==3.15.2
 # dynamic-rest==2.3.0 は pip メタデータの Django<4.3 制約のため --no-deps で個別インストールする
@@ -17,7 +17,7 @@ djangorestframework==3.15.2
 future==0.18.3
 gunicorn==23.0.0
 hashids==1.3.1
-idna==3.7
+idna==3.20
 importlib-metadata==4.8.3
 inflection==0.5.1
 ipython==8.10.0
@@ -29,7 +29,7 @@ Markdown==3.8.1
 marshmallow==3.26.2
 marshmallow-enum==1.5.1
 mypy-extensions==0.4.3
-oauthlib==3.1.0
+oauthlib==4.0.1
 parso==0.7.0
 pexpect==4.8.0
 pickleshare==0.7.5
@@ -47,11 +47,11 @@ responses==0.10.14
 s3transfer==0.16.0
 sentry-sdk==2.58.0
 six>=1.16.0
-soupsieve==2.1
-sqlparse==0.5.5
+soupsieve==4.1.3
+sqlparse==0.6.1
 stringcase==1.2.0
 toml==0.10.2
-tornado==6.5.5
+tornado==6.6.1
 traitlets==5.14.3
 typing-extensions==3.7.4.2
 typing-inspect==0.6.0

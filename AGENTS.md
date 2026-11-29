@@ -2,7 +2,7 @@
 
 ## Project Brief
 
-- `いぬいのうた` のバックエンド API（Django + DRF + dynamic-rest）
+- `いぬいのうた` のバックエンド API（Django + DRF）
 - フロントエンド（Nuxt 4）に対して動画・楽曲・プレイリストの REST API を提供する
 - 主要 app は `video`。モデルは `Channel`, `Video`, `Song`, `Playlist`, `PlaylistItem`
 - GitHub の主対象リポジトリは `inoshiro/inuinouta`

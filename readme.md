@@ -6,7 +6,7 @@
 
 ## 技術スタック
 
-- Django 4.2 / Django REST Framework / dynamic-rest
+- Django 4.2 / Django REST Framework
 - PostgreSQL（本番）/ SQLite（ローカル）
 - YouTube Data API / AWS S3
 - Heroku（gunicorn）/ Sentry
@@ -59,7 +59,7 @@ inuinouta/              # Django project root（manage.py がここ）
 ├── inuinouta/          # project config（settings, urls, wsgi）
 ├── video/              # 主要 app
 │   ├── models.py       # Channel, Video, Song, Playlist, PlaylistItem
-│   ├── serializers.py  # DRF / dynamic-rest serializers
+│   ├── serializers.py  # DRF serializers
 │   ├── apis.py         # ReadOnly API ViewSet
 │   ├── views.py        # テンプレート view + PlaylistViewSet
 │   ├── urls.py         # app 内ルーティング

@@ -15,14 +15,14 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
-from dynamic_rest.routers import DynamicRouter
+from rest_framework.routers import DefaultRouter
 
 from video.apis import VideoViewSet, SongViewSet, RandomViewSet
 
-router = DynamicRouter()
+router = DefaultRouter()
 router.register(r'videos', VideoViewSet)
 router.register(r'songs', SongViewSet)
-router.register(r'random', RandomViewSet)
+router.register(r'random', RandomViewSet, basename='random')
 
 
 urlpatterns = [

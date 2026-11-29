@@ -3,6 +3,8 @@ import secrets
 
 SECRET_KEY = secrets.token_urlsafe(50)
 DEBUG = True
+ALLOWED_HOSTS = ['*']
+ROOT_URLCONF = 'inuinouta.urls'
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -15,7 +17,6 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
-    'dynamic_rest',
     'corsheaders',
 ]
 
@@ -47,4 +48,14 @@ DATABASES = {
     }
 }
 
+TIME_ZONE = 'Asia/Tokyo'
+USE_TZ = True
+
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
+
+REST_FRAMEWORK = {
+    'DEFAULT_RENDERER_CLASSES': [
+        'rest_framework.renderers.JSONRenderer',
+        'rest_framework.renderers.BrowsableAPIRenderer',
+    ],
+}

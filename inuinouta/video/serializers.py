@@ -1,10 +1,8 @@
 from .models import Video, Song, Playlist, PlaylistItem
 from rest_framework import serializers
-from dynamic_rest.serializers import DynamicModelSerializer
-from dynamic_rest.fields import DynamicRelationField
 
 
-class VideoBasicSerializer(DynamicModelSerializer):
+class VideoBasicSerializer(serializers.ModelSerializer):
     """楽曲で使用する基本的なVideo情報のシリアライザー（循環参照回避）"""
 
     class Meta:
@@ -22,7 +20,7 @@ class VideoBasicSerializer(DynamicModelSerializer):
         ]
 
 
-class SongBasicSerializer(DynamicModelSerializer):
+class SongBasicSerializer(serializers.ModelSerializer):
     """Video詳細で使用する基本的なSong情報のシリアライザー"""
 
     class Meta:
@@ -30,7 +28,7 @@ class SongBasicSerializer(DynamicModelSerializer):
         fields = ["id", "title", "artist", "is_original", "start_at", "end_at"]
 
 
-class VideoListSerializer(DynamicModelSerializer):
+class VideoListSerializer(serializers.ModelSerializer):
     """動画一覧用のシリアライザー"""
 
     songs_count = serializers.SerializerMethodField()
@@ -51,15 +49,13 @@ class VideoListSerializer(DynamicModelSerializer):
         ]
 
     def get_songs_count(self, obj):
-        return obj.song_set.count()
+        return len(obj.song_set.all())
 
 
-class VideoDetailSerializer(DynamicModelSerializer):
+class VideoDetailSerializer(serializers.ModelSerializer):
     """動画詳細用のシリアライザー（楽曲の詳細データを含む）"""
 
-    songs = DynamicRelationField(
-        "SongBasicSerializer", many=True, source="song_set", embed=True
-    )
+    songs = SongBasicSerializer(many=True, source="song_set", read_only=True)
 
     class Meta:
         model = Video
@@ -77,20 +73,20 @@ class VideoDetailSerializer(DynamicModelSerializer):
         ]
 
 
-class SongSerializer(DynamicModelSerializer):
+class SongSerializer(serializers.ModelSerializer):
     class Meta:
         model = Song
         fields = ["video", "id", "title", "artist", "is_original", "start_at", "end_at"]
 
-    video = DynamicRelationField("VideoBasicSerializer", embed=True)
+    video = VideoBasicSerializer(read_only=True)
 
 
-class RandomSerializer(DynamicModelSerializer):
+class RandomSerializer(serializers.ModelSerializer):
     class Meta:
         model = Song
         fields = ["video", "id", "title", "artist", "is_original", "start_at", "end_at"]
 
-    video = DynamicRelationField("VideoBasicSerializer", embed=True)
+    video = VideoBasicSerializer(read_only=True)
 
 
 class PlaylistItemSerializer(serializers.ModelSerializer):

@@ -13,9 +13,12 @@
 
 ## セットアップ
 
+Python 3.14 系を使用する（`.python-version`、Dockerfile、CI、Heroku で共通）。
+`requirements.txt` の `psycopg2` はソースからビルドするため、C コンパイラと PostgreSQL の開発ヘッダ（Ubuntu では `build-essential` と `libpq-dev`）が必要。
+
 ```bash
 # 仮想環境の作成と有効化
-python -m venv env
+python3.14 -m venv env
 source env/bin/activate
 
 # 依存パッケージのインストール
@@ -29,6 +32,25 @@ python inuinouta/manage.py migrate
 
 # 開発サーバ起動
 python inuinouta/manage.py runserver
+```
+
+### 仮想環境の再作成
+
+Python の系列を上げた場合、既存の仮想環境は流用せず作り直す。
+
+```bash
+deactivate 2>/dev/null || true
+rm -rf env
+python3.14 -m venv env
+source env/bin/activate
+python --version
+python -m pip install -r requirements.txt -r requirements_dev.txt
+```
+
+`python3.14` が未導入の場合は、[uv](https://docs.astral.sh/uv/) でも作成できる（`uv self update` で uv を最新にしてから実行する）。
+
+```bash
+uv venv --python 3.14 --seed env
 ```
 
 ## 開発コマンド

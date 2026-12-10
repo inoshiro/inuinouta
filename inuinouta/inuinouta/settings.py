@@ -16,6 +16,8 @@ import dj_database_url
 import sentry_sdk
 from sentry_sdk.integrations.django import DjangoIntegration
 
+from .sentry_scrubbing import build_event_scrubber
+
 # Build paths inside the project like this: os.path.join(BASE_DIR, ...)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -42,6 +44,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'rest_framework.authtoken',
     'corsheaders',
 ]
 
@@ -116,6 +119,10 @@ REST_FRAMEWORK = {
         'rest_framework.renderers.JSONRenderer',
         'rest_framework.renderers.BrowsableAPIRenderer',
     ],
+    # Applies only to views declaring `throttle_scope` (the management API).
+    'DEFAULT_THROTTLE_RATES': {
+        'manage': '60/min',
+    },
 }
 
 # Internationalization
@@ -174,5 +181,6 @@ sentry_sdk.init(
     integrations=[DjangoIntegration()],
     traces_sample_rate=0.1,
     send_default_pii=True,
+    event_scrubber=build_event_scrubber(),
     environment=sentry_environment,
 )

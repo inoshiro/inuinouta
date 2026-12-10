@@ -2,6 +2,7 @@ import logging
 import os
 import urllib.parse
 
+from django.conf import settings
 from django.db import models
 from django.dispatch import receiver
 from django.db.models.signals import post_save, post_delete
@@ -135,3 +136,41 @@ class PlaylistItem(models.Model):
         unique_together = ("playlist", "song")
         verbose_name = "プレイリスト楽曲"
         verbose_name_plural = "プレイリスト楽曲"
+
+
+class CatalogChangeLog(models.Model):
+    """Audit trail of catalog changes made through the management API.
+
+    Never store credentials (Authorization header, token) in this model.
+    """
+
+    class Action(models.TextChoices):
+        CREATE = "create", "作成"
+        UPDATE = "update", "更新"
+
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="catalog_change_logs",
+        verbose_name="実行ユーザー",
+    )
+    action = models.CharField("操作", max_length=16, choices=Action.choices)
+    target_model = models.CharField("対象モデル", max_length=100)
+    object_id = models.CharField("対象ID", max_length=64)
+    before = models.JSONField("変更前", blank=True, null=True)
+    after = models.JSONField("変更後", blank=True, null=True)
+    request_id = models.CharField(
+        "リクエストID（冪等性キー）", max_length=128, blank=True, db_index=True
+    )
+    created_at = models.DateTimeField("作成日時", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            models.Index(fields=["target_model", "object_id"], name="catalog_log_target_idx"),
+        ]
+        verbose_name = "カタログ変更ログ"
+        verbose_name_plural = "カタログ変更ログ"
+
+    def __str__(self):
+        return f"{self.action} {self.target_model}:{self.object_id}"

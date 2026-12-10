@@ -117,6 +117,7 @@ class ManageSongDetailView(ManageAPIMixin, RetrieveAPIView):
 
 class ManageSongCreateView(ManageAPIMixin, GenericAPIView):
     required_permissions = ("video.add_song",)
+    serializer_class = ManageSongWriteSerializer
 
     def post(self, request, video_pk):
         key = request.headers.get("Idempotency-Key", "").strip()

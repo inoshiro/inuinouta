@@ -1,18 +1,45 @@
 # AI 管理 API
 
-手元の AI エージェントなどから、非公開・メンバー限定を含むカタログを参照するための API。公開 API とは認証・serializer を分けている。
+手元の AI エージェントなどから、非公開・メンバー限定を含むカタログを参照・編集するための API。公開 API とは認証・serializer を分けている。
 
 | メソッド・パス | 必要な権限 | 説明 |
 | --- | --- | --- |
 | `GET /api/manage/videos/` | `video.view_video` | 動画一覧（`page`、`per_page`: 既定 50・最大 200） |
 | `GET /api/manage/videos/{video_id}/` | `video.view_video`, `video.view_song` | 動画詳細（楽曲を含む） |
 | `GET /api/manage/songs/{song_id}/` | `video.view_song` | 楽曲詳細 |
+| `PATCH /api/manage/videos/{video_id}/` | `video.change_video` | 動画の部分更新 |
+| `POST /api/manage/videos/{video_id}/songs/` | `video.add_song` | 楽曲の作成 |
+| `PATCH /api/manage/songs/{song_id}/` | `video.change_song` | 楽曲の部分更新 |
+
+削除、動画の作成、複数件の一括操作はない。
 
 認証は `Authorization: Token <token>` ヘッダのみ（Django のログインセッションは使えない）。本番では必ず `https://` で呼ぶ。
 
 ```bash
 curl -H "Authorization: Token $INUINOUTA_API_TOKEN" https://<host>/api/manage/videos/
 ```
+
+## 書き込み
+
+body は JSON（`Content-Type: application/json`）で、次の項目だけを指定できる。ほかの項目が含まれると `400` になる。
+
+| 対象 | 指定できる項目 |
+| --- | --- |
+| 動画 | `title`, `is_open`, `is_member_only`, `is_stream`, `unplayable`, `published_at` |
+| 楽曲 | `title`（作成時は必須）, `artist`, `is_original`, `start_at`, `end_at`（秒、0 以上） |
+
+- **PATCH** は直前に取得した `updated_at` を `expected_updated_at` に指定する。その後に更新されていると `409` になるので、取得し直す。成功すると新しい `updated_at` が返る。
+- **POST** は `Idempotency-Key` ヘッダ（1〜128 文字、UUID など）が必須。作成は `201`。通信失敗時は同じキー・同じ内容で再送すると、重複作成せず既存の楽曲（現在の値）が `200` で返る。同じキーを別の内容に使った場合と、作成した楽曲が削除済みの場合は `409`。キーはユーザーと動画の組ごとに区別し、期限はない。
+- 成功した作成・更新は、変更前後とともに `CatalogChangeLog` に記録する。
+
+```bash
+curl -X POST -H "Authorization: Token $INUINOUTA_API_TOKEN" \
+  -H "Content-Type: application/json" -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"title": "曲名", "artist": "アーティスト", "start_at": 120}' \
+  https://<host>/api/manage/videos/<video_id>/songs/
+```
+
+## 共通の制限
 
 レート制限は `inuinouta/inuinouta/settings.py` の `REST_FRAMEWORK['DEFAULT_THROTTLE_RATES']['manage']`（初期値 `60/min`、ユーザー単位）。カウンタはプロセス内キャッシュに持つため、gunicorn の worker 数や dyno 数に応じて実効上限は緩くなり、再起動でリセットされる。
 
@@ -26,7 +53,7 @@ curl -H "Authorization: Token $INUINOUTA_API_TOKEN" https://<host>/api/manage/vi
    python inuinouta/manage.py shell -c "from django.contrib.auth.models import User; u = User(username='ai-agent'); u.set_unusable_password(); u.save()"
    ```
 
-2. **権限の付与**。Django admin のユーザー編集画面で、`view_video`（Can view 動画）と `view_song`（Can view 楽曲）だけを付与する。`delete_*` 権限は与えない。
+2. **権限の付与**。Django admin のユーザー編集画面で、参照には `view_video`（Can view 動画）と `view_song`（Can view 楽曲）を付与する。編集も任せる場合は `change_video`, `add_song`, `change_song` を追加する。`delete_*` 権限は与えない。
 3. **token の発行**。出力された token は Git 管理外の安全な場所（パスワードマネージャーや環境変数）に保管し、チャット・Issue・ログへ貼らない。
 
    ```bash
@@ -47,4 +74,4 @@ curl -H "Authorization: Token $INUINOUTA_API_TOKEN" https://<host>/api/manage/vi
 - Django admin のトークン一覧には token がそのまま表示される。token の閲覧権限（`authtoken.*`）は管理者以外に与えない。
 - 漏洩の疑いがあれば直ちに失効または再発行する。定期ローテーションの間隔は未決定。
 - Sentry へは token を送らないように `inuinouta/inuinouta/sentry_scrubbing.py` で除去している。
-- 監査用の `CatalogChangeLog` は後続の更新 API で使う。現時点の読み取り API は記録しない。
+- `CatalogChangeLog` に残るのは書き込み API の成功した変更だけで、参照と Django admin での編集は記録しない。冪等性キーの記録を兼ねるため、削除すると同じキーの再送で重複作成される。

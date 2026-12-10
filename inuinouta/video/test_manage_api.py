@@ -9,6 +9,7 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from inuinouta.sentry_scrubbing import build_event_scrubber
 from video.manage_apis import (
+    ManageSongCreateView,
     ManageSongDetailView,
     ManageVideoDetailView,
     ManageVideoListView,
@@ -110,15 +111,23 @@ class ManageApiAuthTest(ManageApiTestCase):
         self.assertEqual(self.client.get(video_url).status_code, 403)
         self.assertEqual(self.client.get(song_url).status_code, 200)
 
-    def test_write_methods_are_not_allowed(self):
+    def test_unsupported_write_methods_are_not_allowed(self):
         self.authenticate(
             'view_video', 'view_song', 'add_video', 'change_video', 'delete_video',
             'add_song', 'change_song', 'delete_song',
         )
-        for url in self.urls():
-            for method in ('post', 'put', 'patch', 'delete'):
+        list_url, video_url, song_url = self.urls()
+        create_url = reverse('manage:song-create', args=[self.closed.id])
+        cases = [
+            (list_url, ('post', 'put', 'patch', 'delete')),
+            (video_url, ('post', 'put', 'delete')),
+            (song_url, ('post', 'put', 'delete')),
+            (create_url, ('get', 'put', 'patch', 'delete')),
+        ]
+        for url, methods in cases:
+            for method in methods:
                 with self.subTest(url=url, method=method):
-                    response = getattr(self.client, method)(url, {})
+                    response = getattr(self.client, method)(url)
                     self.assertEqual(response.status_code, 405)
         self.assertEqual(Video.objects.count(), 3)
         self.assertEqual(Song.objects.count(), 3)
@@ -193,7 +202,11 @@ class PublicApiRegressionTest(ManageApiTestCase):
 
 class ManageApiThrottleTest(ManageApiTestCase):
     def test_every_manage_view_uses_the_manage_scope(self):
-        for view in (ManageVideoListView, ManageVideoDetailView, ManageSongDetailView):
+        views = (
+            ManageVideoListView, ManageVideoDetailView,
+            ManageSongDetailView, ManageSongCreateView,
+        )
+        for view in views:
             with self.subTest(view=view.__name__):
                 self.assertEqual(view.throttle_classes, [ScopedRateThrottle])
                 self.assertEqual(view.throttle_scope, 'manage')

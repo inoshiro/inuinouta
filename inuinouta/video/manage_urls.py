@@ -11,6 +11,11 @@ urlpatterns = [
         name="video-detail",
     ),
     path(
+        "videos/<str:video_pk>/songs/",
+        manage_apis.ManageSongCreateView.as_view(),
+        name="song-create",
+    ),
+    path(
         "songs/<int:pk>/",
         manage_apis.ManageSongDetailView.as_view(),
         name="song-detail",

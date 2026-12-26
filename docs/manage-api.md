@@ -10,8 +10,9 @@
 | `PATCH /api/manage/videos/{video_id}/` | `video.change_video` | 動画の部分更新 |
 | `POST /api/manage/videos/{video_id}/songs/` | `video.add_song` | 楽曲の作成 |
 | `PATCH /api/manage/songs/{song_id}/` | `video.change_song` | 楽曲の部分更新 |
+| `POST /api/manage/videos/{video_id}/song-imports/` | `video.add_song` | 楽曲の一括登録（dry-run あり） |
 
-削除、動画の作成、複数件の一括操作はない。
+削除、動画の作成、楽曲の一括登録以外の複数件操作はない。
 
 認証は `Authorization: Token <token>` ヘッダのみ（Django のログインセッションは使えない）。本番では必ず `https://` で呼ぶ。
 
@@ -38,6 +39,33 @@ curl -X POST -H "Authorization: Token $INUINOUTA_API_TOKEN" \
   -d '{"title": "曲名", "artist": "アーティスト", "start_at": 120}' \
   https://<host>/api/manage/videos/<video_id>/songs/
 ```
+
+## 楽曲の一括登録
+
+既存の動画へ楽曲を追加する。既存の楽曲の更新・置換・削除はせず、曲名などが一致する楽曲があっても追加する。修正は楽曲の PATCH を使う。
+
+```json
+{
+  "dry_run": true,
+  "songs": [
+    {"title": "曲名", "artist": "アーティスト", "is_original": false, "start_at": 346, "end_at": 0}
+  ]
+}
+```
+
+- `dry_run`（必須）と `songs`（1〜200 件）だけを指定できる。各行の項目と制約は楽曲の作成と同じ。
+- `dry_run: true` は何も保存・記録せず、`200` で `video_id`, `count`, `songs`（省略した項目を既定値で補った値）を返す。`Idempotency-Key` は不要。
+- `dry_run: false` は `Idempotency-Key` ヘッダが必須。全行を 1 トランザクションで作成し、`201` で `video_id`, `count`, `song_ids`（入力順）を返す。
+- 行に不正があると、dry-run / 登録とも 1 件も作成せず `400` になる。`row` は 1 始まりの行番号。
+
+  ```json
+  {"songs": [{"row": 2, "field": "title", "messages": ["この項目は必須です。"]}]}
+  ```
+
+- 同じキー・同じ内容の再送は、何も作成せず最初の `song_ids` を `200` で返す（その後に削除・編集された楽曲の ID もそのまま含む）。同じキーを別の内容（順序の違いを含む）に使うと `409`。キーはユーザーと動画の組ごとに区別し、期限はない。楽曲の作成のキーとは別に扱う。
+- 成功した登録は、1 回分を 1 件の `CatalogChangeLog`（操作「一括登録」、`after` に作成した ID と入力内容）として記録する。
+
+apply の前に、同じ body を `dry_run: true` で送って内容を確認する。
 
 ## 共通の制限
 

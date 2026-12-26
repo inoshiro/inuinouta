@@ -7,6 +7,7 @@ Each view allows only the methods it implements; do not expose a ModelViewSet he
 import uuid
 
 from django.db.models import Count, Prefetch
+from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.exceptions import ValidationError
@@ -20,6 +21,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from . import manage_services
 from .manage_permissions import HasModelPermissions
 from .manage_serializers import (
+    ManageSongImportSerializer,
     ManageSongSerializer,
     ManageVideoSerializer,
     ManageVideoDetailSerializer,
@@ -53,6 +55,33 @@ def _validated(serializer_class, request, **kwargs):
     serializer = serializer_class(data=request.data, **kwargs)
     serializer.is_valid(raise_exception=True)
     return dict(serializer.validated_data)
+
+
+def _idempotency_key(request):
+    key = request.headers.get("Idempotency-Key", "").strip()
+    if not key or len(key) > 128:
+        raise ValidationError(
+            {"Idempotency-Key": ["1〜128文字の header が必須です。"]}
+        )
+    return key
+
+
+def _row_errors(errors):
+    """Flatten per-row serializer errors into `{row, field, messages}` (row is 1-based).
+
+    Errors about the list itself (missing, empty, too long) are returned unchanged.
+    """
+    # Per-row errors are a list aligned with the input, or a dict keyed by index
+    # (the default from DRF 3.20).
+    rows = errors.items() if isinstance(errors, dict) else enumerate(errors)
+    rows = list(rows)
+    if not all(isinstance(row, dict) for _, row in rows):
+        return errors
+    return [
+        {"row": index + 1, "field": field, "messages": messages}
+        for index, row in rows
+        for field, messages in row.items()
+    ]
 
 
 def _update(model, pk, serializer_class, request):
@@ -120,11 +149,7 @@ class ManageSongCreateView(ManageAPIMixin, GenericAPIView):
     serializer_class = ManageSongWriteSerializer
 
     def post(self, request, video_pk):
-        key = request.headers.get("Idempotency-Key", "").strip()
-        if not key or len(key) > 128:
-            raise ValidationError(
-                {"Idempotency-Key": ["1〜128文字の header が必須です。"]}
-            )
+        key = _idempotency_key(request)
         song, created = manage_services.create_song(
             video_pk=video_pk,
             actor=request.user,
@@ -133,5 +158,43 @@ class ManageSongCreateView(ManageAPIMixin, GenericAPIView):
         )
         return Response(
             ManageSongSerializer(song).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class ManageSongImportView(ManageAPIMixin, GenericAPIView):
+    # A dry run requires the same permission as the import it previews.
+    required_permissions = ("video.add_song",)
+    serializer_class = ManageSongImportSerializer
+
+    def post(self, request, video_pk):
+        video = get_object_or_404(Video, pk=video_pk)
+        serializer = ManageSongImportSerializer(data=request.data)
+        if not serializer.is_valid():
+            errors = dict(serializer.errors)
+            if "songs" in errors:
+                errors["songs"] = _row_errors(errors["songs"])
+            return Response(errors, status=status.HTTP_400_BAD_REQUEST)
+
+        songs = [
+            manage_services.normalize_song(values)
+            for values in serializer.validated_data["songs"]
+        ]
+        result = {
+            "dry_run": serializer.validated_data["dry_run"],
+            "video_id": video.pk,
+            "count": len(songs),
+        }
+        if result["dry_run"]:
+            return Response({**result, "songs": songs})
+
+        song_ids, created = manage_services.import_songs(
+            video_pk=video.pk,
+            actor=request.user,
+            songs=songs,
+            idempotency_key=_idempotency_key(request),
+        )
+        return Response(
+            {**result, "song_ids": song_ids},
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )

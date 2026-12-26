@@ -103,6 +103,18 @@ class ManageSongWriteSerializer(StrictFieldsMixin, serializers.ModelSerializer):
         }
 
 
+# Fixed cap per import request; well above the size of a usual singing stream.
+MAX_IMPORT_SONGS = 200
+
+
+class ManageSongImportSerializer(StrictFieldsMixin, serializers.Serializer):
+    # Required, so that an omitted flag can never write by accident.
+    dry_run = serializers.BooleanField(required=True)
+    songs = ManageSongWriteSerializer(
+        many=True, allow_empty=False, max_length=MAX_IMPORT_SONGS
+    )
+
+
 class ManageSongUpdateSerializer(ExpectedUpdatedAtMixin, ManageSongWriteSerializer):
     class Meta(ManageSongWriteSerializer.Meta):
         fields = ManageSongWriteSerializer.Meta.fields + ["expected_updated_at"]

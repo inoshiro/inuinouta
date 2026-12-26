@@ -147,6 +147,7 @@ class CatalogChangeLog(models.Model):
     class Action(models.TextChoices):
         CREATE = "create", "作成"
         UPDATE = "update", "更新"
+        IMPORT = "import", "一括登録"
 
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
